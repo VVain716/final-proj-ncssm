@@ -2,7 +2,8 @@ import random
 import torch
 import torch.nn as nn
 import torch.optim as optim
-
+import copy
+from tournament import alwaysCoop, alwaysDef, randomStrat, tft, stft, tftS, grudge
 def get_points(action1 : int, action2 : int) -> tuple:
   rewards = {
     (0, 0) : (3, 3),
@@ -35,25 +36,16 @@ def get_state(prev_actions1, prev_actions2, in_features):
 
   return torch.tensor(vals)
 
-def agent(prev_actions1, prevactions2):
-  x = random.randint(1, 4)
-  if x == 1:
-    return prev_actions1[-1] if len(prev_actions1) >= 1 else 0 # tit for tat
-  elif x == 2:
-    return 0 # always cooperate
-  elif x == 3:
-    return 1 # always defect
-  elif x == 4:
-    return random.randint(0, 1) # random choice
-  else:
-    # always cooperates until one defect, then always defects
-    if len(prev_actions1) == 0: 
-      return 0 
-    return prev_actions1[-1] or prevactions2[-1] 
+def agent(prev_actions1, prevactions2, x):
+  strategies = [alwaysCoop, alwaysDef, randomStrat, tft, stft, tftS, grudge]
+  return strategies[x](prev_actions1, prevactions2)
 
-def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_update):
+def train(in_features, games, steps, graph_step, epsilon_default, gamma, x, target_step=10, past_net=None):
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
+  if past_net is not None:
+    net.load_state_dict(past_net.state_dict())
   optimizer = optim.Adam(net.parameters(), lr=1e-3)
+  target = copy.deepcopy(net)
   loss_func = nn.SmoothL1Loss()
 
   player1totals = []
@@ -76,7 +68,7 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
 
     for step in range(steps):
       action1 = choose_action(net, player1_state, epsilon)
-      action2 = agent(prev_actions1, prev_actions2)
+      action2 = agent(prev_actions1, prev_actions2, x)
 
       pred1 = net(player1_state)[action1]
 
@@ -91,7 +83,7 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
       with torch.no_grad():
         future1 = 0.0
         if step != steps - 1:
-          futureq_vals = net(next1)
+          futureq_vals = target(next1)
           future1 = torch.max(futureq_vals).item()
 
       loss = loss_func(pred1, torch.tensor(reward1 + gamma * future1))
@@ -112,12 +104,13 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
       player2totals.append(player2_total)
       training_loss.append(avg_loss / steps)
 
-    if epsilon <= epsilon_default and avg_loss / steps < 0.6:
+    if (game + 1) % target_step == 0:
+      target.load_state_dict(net.state_dict())
+
+    if epsilon <= epsilon_default and avg_loss / steps < 0.5:
       games_low_loss += 1
       if games_low_loss == 20:
-        print(game)
         return net, player1totals, player2totals, training_loss
     else:
       games_low_loss = 0
-  print(game)
   return net, player1totals, player2totals, training_loss

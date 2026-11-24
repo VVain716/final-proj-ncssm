@@ -116,7 +116,7 @@ def run_tournament(net, in_features):
   print(pointsMatrix)
 
 if __name__ == "__main__":
-  in_features = 2
+  in_features = 20
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
   net.load_state_dict(torch.load(f"modelsSL/model{in_features // 2}.pth", weights_only=True))
   run_tournament(net, in_features)
