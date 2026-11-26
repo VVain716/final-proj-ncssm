@@ -41,8 +41,10 @@ def get_state(prev_actions1, prev_actions2, in_features):
 
   return torch.tensor(vals)
 # Train
-def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_update):
+def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_update, past_net=None):
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
+  if past_net is not None:
+    net.load_state_dict(past_net.state_dict())
   target = copy.deepcopy(net)
   optimizer = optim.Adam(net.parameters(), lr=1e-3)
   loss_func = nn.SmoothL1Loss()
@@ -115,14 +117,14 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
       player1totals.append(player1_total)
       player2totals.append(player2_total)
       training_loss.append(avg_loss / steps)
-    if epsilon <= epsilon_default and avg_loss / steps < 0.6:
+    if epsilon <= epsilon_default and avg_loss / steps < 0.75:
       games_low_loss += 1
       if games_low_loss == 20:
         print(game)
         return net, player1totals, player2totals, training_loss
     else:
       games_low_loss = 0
-  print(game)
+    
   return net, player1totals, player2totals, training_loss
 
 def test(net, in_features, steps):

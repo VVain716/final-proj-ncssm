@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.optim as optim
 import random
 import matplotlib.pyplot as plt
+import numpy as np
 
 STEPS = 200
 
@@ -103,23 +104,46 @@ def run_tournament(net, in_features):
     prevactions2 = []
     # only one game needed
     for _ in range(STEPS):
-      action1 = strat(prevactions1, prevactions2)
-      action2 = choose_action(net, get_state(prevactions1, prevactions2, in_features))
+      action1 = choose_action(net, get_state(prevactions1, prevactions2, in_features))
+      action2 = strat(prevactions2, prevactions1)
       points1 += get_points(action1, action2)[0]
       points2 += get_points(action1, action2)[1]
 
       prevactions1.append(action1)
       prevactions2.append(action2)
-    pointsMatrix[i].append(points1)
-    scores.append(points2)
+    pointsMatrix[i].append(points2)
+    scores.append(points1)
+
+  points1 = 0
+  points2 = 0
+  prevactions1 = []
+  prevactions2 = []
+  for _ in range(STEPS):
+    action1 = choose_action(net, get_state(prevactions1, prevactions2, in_features))
+    action2 = choose_action(net, get_state(prevactions2, prevactions1, in_features))
+    points1 += get_points(action1, action2)[0]
+    points2 += get_points(action1, action2)[1]
+
+    prevactions1.append(action1)
+    prevactions2.append(action2)
+  scores.append(points1)
   pointsMatrix.append(scores)
   print(pointsMatrix)
+  return pointsMatrix
+
+def plotMatrix(pointsMatrix):
+  pointsMatrix = np.array(pointsMatrix)
+  figure, axes = plt.subplots(figsize=(5, 5))
+  axes.matshow(pointsMatrix, cmap="Blues", alpha=0.6)
+  plt.show()
+
 
 if __name__ == "__main__":
   in_features = 20
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
   net.load_state_dict(torch.load(f"modelsSL/model{in_features // 2}.pth", weights_only=True))
-  run_tournament(net, in_features)
+  pointsMatrix = run_tournament(net, in_features)
+  plotMatrix(pointsMatrix)
 
 
 

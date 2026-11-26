@@ -4,6 +4,7 @@ import torch.nn as nn
 import torch.optim as optim
 import copy
 from tournament import alwaysCoop, alwaysDef, randomStrat, tft, stft, tftS, grudge
+from tqdm.auto import tqdm
 def get_points(action1 : int, action2 : int) -> tuple:
   rewards = {
     (0, 0) : (3, 3),
@@ -37,8 +38,10 @@ def get_state(prev_actions1, prev_actions2, in_features):
   return torch.tensor(vals)
 
 def agent(prev_actions1, prevactions2, x):
-  strategies = [alwaysCoop, alwaysDef, randomStrat, tft, stft, tftS, grudge]
-  return strategies[x](prev_actions1, prevactions2)
+  niceStrats = [alwaysCoop, tft, grudge]
+  meanStrats = [alwaysDef, stft, tftS]
+  strategies = [alwaysCoop, alwaysDef, tft, stft, tftS, grudge]
+  return niceStrats[x](prev_actions1, prevactions2)
 
 def train(in_features, games, steps, graph_step, epsilon_default, gamma, x, target_step=10, past_net=None):
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
@@ -107,7 +110,8 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, x, targ
     if (game + 1) % target_step == 0:
       target.load_state_dict(net.state_dict())
 
-    if epsilon <= epsilon_default and avg_loss / steps < 0.5:
+    # print(avg_loss / steps)
+    if epsilon <= epsilon_default and avg_loss / steps < 0.75:
       games_low_loss += 1
       if games_low_loss == 20:
         return net, player1totals, player2totals, training_loss
