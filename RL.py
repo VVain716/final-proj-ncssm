@@ -54,9 +54,9 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
   training_loss = []
 
   epsilon = 1
-  epsilon_rate = 0.98
+  epsilon_rate = 0.99
   games_low_loss = 0
-  for game in range(games):
+  for game in tqdm(range(games)):
     player1_total = 0
     player2_total = 0
 
@@ -86,14 +86,12 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, target_
 
       with torch.no_grad():
         future1 = 0.0
-        if step != steps - 1:
-          futureq_vals = target(next1)
-          future1 = torch.max(futureq_vals).item()
+        futureq_vals = target(next1)
+        future1 = torch.max(futureq_vals).item()
 
         future2 = 0.0
-        if step != steps - 1:
-          futureq_vals = target(next2)
-          future2 = torch.max(futureq_vals).item()
+        futureq_vals = target(next2)
+        future2 = torch.max(futureq_vals).item()
 
 
       loss = loss_func(pred1, torch.tensor(reward1 + gamma * future1)) + loss_func(pred2, torch.tensor(reward2 + gamma * future2))

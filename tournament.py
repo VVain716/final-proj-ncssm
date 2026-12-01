@@ -141,7 +141,7 @@ def plotMatrix(pointsMatrix):
 if __name__ == "__main__":
   in_features = 20
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
-  net.load_state_dict(torch.load(f"modelsSL/model{in_features // 2}.pth", weights_only=True))
+  net.load_state_dict(torch.load(f"modelsNiceOnly/model{in_features // 2}.pth", weights_only=True))
   pointsMatrix = run_tournament(net, in_features)
   plotMatrix(pointsMatrix)
 

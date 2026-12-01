@@ -41,7 +41,7 @@ def agent(prev_actions1, prevactions2, x):
   niceStrats = [alwaysCoop, tft, grudge]
   meanStrats = [alwaysDef, stft, tftS]
   strategies = [alwaysCoop, alwaysDef, tft, stft, tftS, grudge]
-  return niceStrats[x](prev_actions1, prevactions2)
+  return meanStrats[x](prev_actions1, prevactions2)
 
 def train(in_features, games, steps, graph_step, epsilon_default, gamma, x, target_step=10, past_net=None):
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
@@ -85,9 +85,9 @@ def train(in_features, games, steps, graph_step, epsilon_default, gamma, x, targ
 
       with torch.no_grad():
         future1 = 0.0
-        if step != steps - 1:
-          futureq_vals = target(next1)
-          future1 = torch.max(futureq_vals).item()
+        
+        futureq_vals = target(next1)
+        future1 = torch.max(futureq_vals).item()
 
       loss = loss_func(pred1, torch.tensor(reward1 + gamma * future1))
       avg_loss += loss.item()
