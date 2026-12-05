@@ -49,14 +49,14 @@ def get_state(prev_actions1, prev_actions2, in_features):
 
   return torch.tensor(vals)
 
-def choose_action(net, state):
+def chooseAction(net, state):
   with torch.no_grad():
     # no need to backpropagate
     q_vals = net(state)
     return int(torch.argmax(q_vals).item())
 
 
-def get_points(action1 : int, action2 : int) -> tuple:
+def getPoints(action1 : int, action2 : int) -> tuple:
   rewards = {
     (0, 0) : (3, 3),
     (0, 1) : (0, 5),
@@ -65,11 +65,20 @@ def get_points(action1 : int, action2 : int) -> tuple:
   }
   return rewards[(action1, action2)]
 
+
+# ------------------------ TOURNAMENT -------------------------
 def run_tournament(net, in_features):
+  """
+  Neural Network plays everyone including itself
+  """
   strategies = [alwaysCoop, alwaysDef, randomStrat, tft, stft, tftS, grudge]
 
+
+  # Store a points matrix for results
   pointsMatrix = [[0 for _ in range(len(strategies))] for _ in range(len(strategies))]
   print(pointsMatrix)
+
+  # Every strategy plays every other strategy including itself
   for i in range(len(strategies)):
     for j in range(i, len(strategies)):
       strat1 = strategies[i]
@@ -83,8 +92,8 @@ def run_tournament(net, in_features):
       for _ in range(STEPS):
         action1 = strat1(prevactions1, prevactions2)
         action2 = strat2(prevactions2, prevactions1)
-        points1 += get_points(action1, action2)[0]
-        points2 += get_points(action1, action2)[1]
+        points1 += getPoints(action1, action2)[0]
+        points2 += getPoints(action1, action2)[1]
 
         prevactions1.append(action1)
         prevactions2.append(action2)
@@ -93,58 +102,99 @@ def run_tournament(net, in_features):
       pointsMatrix[j][i] = points2
 
 
-  # Our net plays
+  # Our net plays every other strategy
   scores = []
   for i in range(len(strategies)):
     strat = strategies[i]
 
-    points1 = 0
-    points2 = 0
-    prevactions1 = []
-    prevactions2 = []
-    # only one game needed
-    for _ in range(STEPS):
-      action1 = choose_action(net, get_state(prevactions1, prevactions2, in_features))
-      action2 = strat(prevactions2, prevactions1)
-      points1 += get_points(action1, action2)[0]
-      points2 += get_points(action1, action2)[1]
+    avgpoints1 = 0
+    avgpoints2 = 0
+    
+    # 10 games
+    for game in range(10):
+      points1 = 0
+      points2 = 0
+      prevactions1 = []
+      prevactions2 = []
+      for _ in range(STEPS):
 
-      prevactions1.append(action1)
-      prevactions2.append(action2)
-    pointsMatrix[i].append(points2)
-    scores.append(points1)
+        # Net and strat choose actions, and get rewarded as a result
+        action1 = chooseAction(net, get_state(prevactions1, prevactions2, in_features))
+        action2 = strat(prevactions2, prevactions1)
+        points1 += getPoints(action1, action2)[0]
+        points2 += getPoints(action1, action2)[1]
 
+        prevactions1.append(action1)
+        prevactions2.append(action2)
+      avgpoints1 += points1
+      avgpoints2 += points2
+    pointsMatrix[i].append(avgpoints2 // 10)
+    scores.append(avgpoints1 // 10)
+
+
+  # Net plays itself only once (entirely deterministic)
   points1 = 0
   points2 = 0
   prevactions1 = []
   prevactions2 = []
   for _ in range(STEPS):
-    action1 = choose_action(net, get_state(prevactions1, prevactions2, in_features))
-    action2 = choose_action(net, get_state(prevactions2, prevactions1, in_features))
-    points1 += get_points(action1, action2)[0]
-    points2 += get_points(action1, action2)[1]
+    # net chooses an action for itself and its opponent
+    action1 = chooseAction(net, get_state(prevactions1, prevactions2, in_features))
+    action2 = chooseAction(net, get_state(prevactions2, prevactions1, in_features))
+    points1 += getPoints(action1, action2)[0]
+    points2 += getPoints(action1, action2)[1]
 
     prevactions1.append(action1)
     prevactions2.append(action2)
+
+  # add to points matrix
   scores.append(points1)
   pointsMatrix.append(scores)
   print(pointsMatrix)
   return pointsMatrix
 
 def plotMatrix(pointsMatrix):
-  pointsMatrix = np.array(pointsMatrix)
-  figure, axes = plt.subplots(figsize=(5, 5))
-  axes.matshow(pointsMatrix, cmap="Blues", alpha=0.6)
+  """
+  Graphs the pointsMatrix, also calculates average
+  """
+  for idx, arr in enumerate(pointsMatrix):
+    # Calculates average
+    avg = np.average(arr)
+    print(avg)
+    pointsMatrix[idx].append(avg)
+
+  # Converts to NP Array for easy use in matplotlib
+  res = np.array(pointsMatrix)
+
+  # Labels for the matrix
+  strategies = ["Always\nCooperate", "Always\nDefect", "Random", "TFT", "Suspicious\nTFT", "Mean\nTFT", "Grudge", "RL"]
+  keys = ["Always\nCooperate", "Always\nDefect", "Random", "TFT", "Suspicious\nTFT", "Mean\nTFT", "Grudge", "RL", "Average"]
+  fig, ax = plt.subplots(figsize=(9,8))
+  img = ax.matshow(res)
+  ax.set_yticks(np.arange(len(strategies)))
+  ax.set_xticks(np.arange(len(keys)))
+
+  ax.set_yticklabels(strategies)
+  ax.set_xticklabels(keys)
+
+  # Pastes text on graph
+  for i in range(len(strategies)):
+    for j in range(len(keys)):
+      ax.text(j, i, round(res[i, j], 2), ha="center", va="center", color="white")
+
+  # Colors the matrix
+  fig.colorbar(img, ax=ax)
+
+  # Renders graph where we can then show
   plt.show()
 
 
 if __name__ == "__main__":
   in_features = 20
   net = nn.Sequential(nn.Linear(in_features, 64), nn.ReLU(), nn.Linear(64, 2))
-  net.load_state_dict(torch.load(f"modelsNiceOnly/model{in_features // 2}.pth", weights_only=True))
+  net.load_state_dict(torch.load(f"modelsRL/model{in_features // 2}.pth", weights_only=True))
   pointsMatrix = run_tournament(net, in_features)
   plotMatrix(pointsMatrix)
-
 
 
 
